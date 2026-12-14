@@ -196,6 +196,27 @@ spd_dump --wait 300 exec_addr 0x3ee8 \
 
 **Important:** Always keep a stock SPL backup. `scripts/backup.sh` creates one automatically.
 
+## FRP-only recovery: no SPL patch needed
+
+If the only goal is clearing Factory Reset Protection on a locked device, the SPL does not have to be patched. FRP state lives in the `persist` partition, and erasing a partition is not a signed-image write, so the FDL2 signature check does not apply to it.
+
+Verified on a Lenovo Tab M10 3rd Gen (TB-328XU, UMS512), locked bootloader, A/B slot a, driven from macOS with ilyakurdyukov's `spd_dump`:
+
+```bash
+printf 'y\ny\ny\n' | spd_dump --wait 240 exec_addr 0x3ee8 \
+  fdl fdl1-dl.bin 0x5500 \
+  fdl fdl2-dl.bin 0x9efffe00 \
+  exec erase_part persist reset
+```
+
+`erase_part` prompts for confirmation, hence the piped input.
+
+The same session rejected a write of a patched splloader image with `signature verification of "splloader" failed`, so the check is real - it just does not cover erase. After the reboot the device reached setup with no Google account prompt.
+
+Dump `persist` before erasing it: it also holds the WiFi/Bluetooth MAC addresses and sensor calibration. Restore with `w persist <backup>` if needed.
+
+This clears FRP only. A permanently unlocked boot chain still requires the SPL patch described above.
+
 ## License
 
 MIT - see LICENSE file.
